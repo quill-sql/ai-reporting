@@ -1,0 +1,105 @@
+@layer components {
+  .typeset {
+    --typeset-size: 1em;
+    --typeset-leading: 1.6;
+    --typeset-flow: 1em;
+
+    font-size: var(--typeset-size);
+    line-height: var(--typeset-leading);
+  }
+
+  .typeset-chat {
+    --typeset-flow: 0.75em;
+  }
+
+  .typeset > :where(*) + :where(*) {
+    margin-block-start: var(--typeset-flow);
+  }
+
+  .typeset :where(h1, h2, h3) {
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .typeset :where(h1) {
+    font-size: 1.25em;
+  }
+
+  .typeset :where(h2) {
+    font-size: 1.125em;
+  }
+
+  .typeset :where(h3) {
+    font-size: 1em;
+  }
+
+  .typeset :where(ul, ol) {
+    padding-inline-start: 1.5em;
+  }
+
+  .typeset :where(ul) {
+    list-style-type: disc;
+  }
+
+  .typeset :where(ol) {
+    list-style-type: decimal;
+  }
+
+  .typeset :where(li + li) {
+    margin-block-start: 0.25em;
+  }
+
+  .typeset :where(a) {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .typeset :where(blockquote) {
+    border-inline-start: 2px solid hsl(var(--border));
+    padding-inline-start: 1em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .typeset :where(code) {
+    font-family:
+      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .typeset :where(:not(pre) > code) {
+    border-radius: calc(var(--radius) - 2px);
+    background: hsl(var(--muted));
+    padding: 0.125em 0.375em;
+    font-size: 0.875em;
+  }
+
+  .typeset :where(pre) {
+    overflow-x: auto;
+    border-radius: var(--radius);
+    background: hsl(var(--muted));
+    padding: 0.75rem;
+    font-size: 0.875em;
+  }
+
+  .typeset :where(table) {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+
+  .typeset :where(th, td) {
+    border: 1px solid hsl(var(--border));
+    padding: 0.375rem 0.5rem;
+    text-align: start;
+  }
+
+  .typeset :where(th) {
+    background: hsl(var(--muted));
+    font-weight: 600;
+  }
+
+  .typeset :where(hr) {
+    border-color: hsl(var(--border));
+  }
+}
