@@ -14,6 +14,7 @@ import {
 import type { UseReportQueryBuilder } from "@quillsql/react";
 import { FilterIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -442,7 +443,7 @@ function AppliedFilterRule({
   }
 
   return (
-    <div className="flex min-w-0 items-baseline gap-1.5 rounded-md border bg-muted/20 px-2.5 py-1.5 text-xs">
+    <div className="flex min-w-0 items-baseline gap-1.5 rounded-md border border-input bg-background px-2.5 py-1.5 text-xs shadow-sm">
       <span
         className="min-w-0 truncate font-medium"
         title={field?.label ?? rule.field}
@@ -458,29 +459,43 @@ function AppliedFilterRule({
 }
 
 function AppliedFilterGroup({
+  depth = 0,
   group,
   queryBuilder,
 }: {
+  depth?: number;
   group: RuleGroupType;
   queryBuilder: UseReportQueryBuilder;
 }) {
-  return (
-    <div className="space-y-1">
-      {group.rules.map((rule, index) => (
-        <div key={rule.id ?? index} className="space-y-1">
-          {index > 0 ? (
-            <div className="px-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {group.combinator}
-            </div>
-          ) : null}
-          {"rules" in rule ? (
-            <AppliedFilterGroup group={rule} queryBuilder={queryBuilder} />
-          ) : (
-            <AppliedFilterRule rule={rule} queryBuilder={queryBuilder} />
-          )}
+  const rules = group.rules.map((rule, index) => (
+    <div key={rule.id ?? index} className="space-y-1">
+      {index > 0 ? (
+        <div className="px-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          {group.combinator}
         </div>
-      ))}
+      ) : null}
+      {"rules" in rule ? (
+        <AppliedFilterGroup
+          depth={depth + 1}
+          group={rule}
+          queryBuilder={queryBuilder}
+        />
+      ) : depth === 0 ? (
+        <Card className="border-border/60 bg-muted/30 p-2">
+          <AppliedFilterRule rule={rule} queryBuilder={queryBuilder} />
+        </Card>
+      ) : (
+        <AppliedFilterRule rule={rule} queryBuilder={queryBuilder} />
+      )}
     </div>
+  ));
+
+  const outlined = depth === 1 || (depth > 1 && group.rules.length > 1);
+
+  return outlined ? (
+    <Card className="space-y-1 border-border/60 bg-muted/30 p-2">{rules}</Card>
+  ) : (
+    <div className="space-y-1">{rules}</div>
   );
 }
 
@@ -535,26 +550,28 @@ export function FilterBuilder({
           <PopoverContent
             align="start"
             sideOffset={8}
-            className="w-[min(760px,calc(100vw-5rem))] p-0"
+            collisionPadding={16}
+            className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(760px,calc(100vw-5rem))] flex-col overflow-hidden p-0"
           >
-            <div className="flex items-center justify-between border-b px-3 py-2.5">
+            <div className="flex shrink-0 items-center justify-between border-b px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <FilterIcon className="size-3.5 text-muted-foreground" />
                 <span className="text-sm font-medium">Filters</span>
               </div>
             </div>
-            <div className="max-h-[68vh] overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <QueryBuilder
                 key={queryBuilder.key}
                 {...adaptedQueryBuilderProps}
                 disabled={editorDisabled}
                 resetOnOperatorChange
+                showCombinatorsBetweenRules
                 controlElements={RQB_CONTROL_ELEMENTS}
                 controlClassnames={RQB_CONTROL_CLASSNAMES}
                 translations={RQB_TRANSLATIONS}
               />
             </div>
-            <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-3 py-2">
               <Button
                 type="button"
                 variant="ghost"

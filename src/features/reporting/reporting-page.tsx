@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import {
   ReportDetail,
-  useDashboard,
   useReport,
   useReportQueryBuilder,
 } from "@quillsql/react";
@@ -40,9 +39,6 @@ export function ReportingPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const navigate = useNavigate();
-  const { reload: reloadCustomReports } = useDashboard(
-    quillConfig.customReportsDashboardName,
-  );
 
   const setActiveReportId = useCallback(
     (next: string) => {
@@ -80,7 +76,6 @@ export function ReportingPage() {
 
     try {
       await report.saveChanges();
-      await reloadCustomReports(quillConfig.customReportsDashboardName, true);
       navigate("/custom-reports");
     } catch (error) {
       setSaveError(

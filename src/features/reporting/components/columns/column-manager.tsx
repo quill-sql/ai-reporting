@@ -248,7 +248,6 @@ function SortableColumnItem({
       </span>
       <FieldSettingsPopover
         disabled={disabled}
-        labelDisabled={structureLocked}
         fieldId={column.value}
         fieldOptions={
           structureLocked

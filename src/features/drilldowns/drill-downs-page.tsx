@@ -5,6 +5,7 @@ import {
   type PivotDimensionFilter,
   type SetReportBuilderInput,
 } from "@quillsql/react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -18,7 +19,6 @@ import {
 import { quillConfig } from "@/integrations/quill/config";
 import { FieldSelect } from "@/features/reporting/components/field-select";
 
-const REPORT_ID = "69d7f1900befd3b3e127c0e0";
 const ALL_VALUES = "__all_drilldown_values__";
 
 function isDrilldown(rule: unknown, filter: PivotDimensionFilter) {
@@ -29,14 +29,18 @@ function isDrilldown(rule: unknown, filter: PivotDimensionFilter) {
   );
 }
 
-function buildDrilldown(filter: PivotDimensionFilter, value: string) {
+function buildDrilldown(
+  filter: PivotDimensionFilter,
+  value: string,
+  bucket = filter.dateBucket,
+) {
   if (filter.operator === "inBucket") {
     return {
       field: filter.field,
       operator: "inBucket" as const,
       value: {
         start: value,
-        bucket: filter.dateBucket ?? "month",
+        bucket: bucket ?? "month",
       },
     };
   }
@@ -49,15 +53,15 @@ function buildDrilldown(filter: PivotDimensionFilter, value: string) {
 }
 
 function nextDateBucket(
-  filter: PivotDimensionFilter,
+  bucket: SetReportBuilderInput["dateBucket"] | undefined,
 ): SetReportBuilderInput["dateBucket"] | undefined {
-  if (filter.operator !== "inBucket") return undefined;
-  if (filter.dateBucket === "month") return "week";
-  if (filter.dateBucket === "week") return "day";
+  if (bucket === "year") return "month";
+  if (bucket === "month") return "week";
+  if (bucket === "week") return "day";
   return undefined;
 }
 
-export function DrillDownsPage() {
+function PivotDrillDown({ reportId }: { reportId: string }) {
   const {
     chart,
     table,
@@ -69,16 +73,20 @@ export function DrillDownsPage() {
     dateBucketOptions,
     setFilters,
     setReport,
-  } = useReport(REPORT_ID, {
-    destinationDashboardName: quillConfig.dashboardName,
+  } = useReport(reportId, {
+    destinationDashboardName: quillConfig.customReportsDashboardName,
     dateBucketMode: "standard",
     initialState: { pagination: { pageSize: 10 } },
   });
-  const { downloadCSV, isCSVLoading } = useExport(REPORT_ID);
+  const { downloadCSV, isCSVLoading } = useExport(reportId);
   const selectsDisabled = chartLoading || filterUniqueValuesLoading;
 
   function applyFilters(
-    updates: Array<{ filter: PivotDimensionFilter; value: string }>,
+    updates: Array<{
+      filter: PivotDimensionFilter;
+      value: string;
+      bucket?: PivotDimensionFilter["dateBucket"];
+    }>,
   ) {
     setFilters((prev) => {
       const rules: typeof prev.rules = [];
@@ -94,11 +102,11 @@ export function DrillDownsPage() {
         if (!replaced) rules.push(rule);
       }
 
-      for (const { filter, value } of updates) {
+      for (const { filter, value, bucket } of updates) {
         if (value === ALL_VALUES) {
           continue;
         }
-        rules.push(buildDrilldown(filter, value));
+        rules.push(buildDrilldown(filter, value, bucket));
       }
 
       return { combinator: "and", rules };
@@ -171,7 +179,7 @@ export function DrillDownsPage() {
         </Button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-[28rem] flex-1 flex-col overflow-y-auto">
         <ReportDetail
           chart={chart}
           table={table}
@@ -186,12 +194,15 @@ export function DrillDownsPage() {
               return;
             }
 
-            const filters = [{ filter: rowFilter, value: rowValue }];
+            const filters = [
+              { filter: rowFilter, value: rowValue, bucket: dateBucket },
+            ];
 
             if (columnFilter) {
               filters.push({
                 filter: columnFilter,
                 value: columnValue ?? ALL_VALUES,
+                bucket: dateBucket,
               });
             }
 
@@ -201,7 +212,7 @@ export function DrillDownsPage() {
               (filter) => filter?.operator === "inBucket",
             );
             if (dateFilter) {
-              const nextBucket = nextDateBucket(dateFilter);
+              const nextBucket = nextDateBucket(dateBucket);
               if (nextBucket) setReport({ dateBucket: nextBucket });
             }
           }}
@@ -209,4 +220,28 @@ export function DrillDownsPage() {
       </div>
     </div>
   );
+}
+
+export function DrillDownsPage() {
+  const [searchParams] = useSearchParams();
+  const reportId = searchParams.get("reportId") ?? "";
+
+  if (!reportId) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-6">
+        <div className="rounded-xl border border-dashed p-8 text-center">
+          <h2 className="text-sm font-medium">Choose a pivot report</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Open a pivot report from Custom Reports to drill into its rows and
+            columns.
+          </p>
+          <Button asChild className="mt-4" size="sm" variant="outline">
+            <Link to="/custom-reports">Go to Custom Reports</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return <PivotDrillDown reportId={reportId} />;
 }

@@ -1,5 +1,16 @@
-import { useState, type MouseEvent } from "react";
-import { StaticChart, useDashboard, useDashboardReport } from "@quillsql/react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
+import {
+  StaticChart,
+  useDashboard,
+  type QuillReport,
+} from "@quillsql/react";
 import { Link } from "react-router-dom";
 
 import {
@@ -16,19 +27,27 @@ import {
 import { Button } from "@/components/ui/button";
 import { quillConfig } from "@/integrations/quill/config";
 
+const DASHBOARD_OPTIONS = { pageSize: 10 };
+const CHART_ROOT_MARGIN = "800px 0px";
+
+function isPivotReport(report: QuillReport) {
+  return Boolean(report.pivot?.rowField || report.pivot?.columnField);
+}
+
 function DeleteReportButton({
   reportId,
   reportName,
+  onDeleteReport,
 }: {
   reportId: string;
   reportName: string;
+  onDeleteReport: (reportId: string) => Promise<void>;
 }) {
-  const { deleteReport } = useDashboardReport(reportId);
   const [deleteError, setDeleteError] = useState("");
 
-  function handleDelete(event: MouseEvent<HTMLButtonElement>) {
+  async function handleDelete(event: MouseEvent<HTMLButtonElement>) {
     try {
-      deleteReport();
+      await onDeleteReport(reportId);
     } catch (error) {
       event.preventDefault();
       setDeleteError(
@@ -77,10 +96,102 @@ function DeleteReportButton({
   );
 }
 
+function LazyStaticChart({
+  reportId,
+  chartType,
+}: {
+  reportId: string;
+  chartType: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [shouldMount, setShouldMount] = useState(false);
+  const className =
+    chartType === "table" ? "h-[32rem] w-full" : "h-72 w-full";
+
+  useEffect(() => {
+    if (shouldMount) return;
+    const element = containerRef.current;
+    if (!element || !("IntersectionObserver" in window)) {
+      setShouldMount(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setShouldMount(true);
+        observer.disconnect();
+      },
+      { rootMargin: CHART_ROOT_MARGIN },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [shouldMount]);
+
+  return (
+    <div ref={containerRef} className={className}>
+      {shouldMount ? (
+        <StaticChart reportId={reportId} className="h-full w-full" />
+      ) : null}
+    </div>
+  );
+}
+
+const ReportCard = memo(function ReportCard({
+  report,
+  onDeleteReport,
+}: {
+  report: QuillReport;
+  onDeleteReport: (reportId: string) => Promise<void>;
+}) {
+  const reportName = report.name || "Untitled report";
+  return (
+    <article className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
+        <h3 className="min-w-0 truncate text-sm font-medium">{reportName}</h3>
+        <div className="flex shrink-0 items-center gap-2">
+          {isPivotReport(report) ? (
+            <Button asChild size="sm" variant="outline">
+              <Link
+                to={`/drilldowns?reportId=${encodeURIComponent(report.id)}`}
+              >
+                Drill down
+              </Link>
+            </Button>
+          ) : null}
+          <Button asChild size="sm" variant="outline">
+            <Link
+              to={`/reporting?reportId=${encodeURIComponent(report.id)}`}
+            >
+              Edit Report
+            </Link>
+          </Button>
+          <DeleteReportButton
+            reportId={report.id}
+            reportName={reportName}
+            onDeleteReport={onDeleteReport}
+          />
+        </div>
+      </div>
+      <div className={report.chartType === "table" ? undefined : "p-3"}>
+        <LazyStaticChart
+          reportId={report.id}
+          chartType={report.chartType}
+        />
+      </div>
+    </article>
+  );
+});
+
 export function CustomReportsPage() {
-  const { isLoading, sections } = useDashboard(
+  const { deleteReport, isLoading, sections } = useDashboard(
     quillConfig.customReportsDashboardName,
-    { pageSize: 10 },
+    DASHBOARD_OPTIONS,
+  );
+  const deleteReportRef = useRef(deleteReport);
+  deleteReportRef.current = deleteReport;
+  const handleDeleteReport = useCallback(
+    (reportId: string) => deleteReportRef.current(reportId),
+    [],
   );
 
   if (isLoading) {
@@ -114,41 +225,11 @@ export function CustomReportsPage() {
             ) : null}
             <div className="grid gap-4 xl:grid-cols-2">
               {reports.map((report) => (
-                <article
+                <ReportCard
                   key={report.id}
-                  className="overflow-hidden rounded-xl border bg-card shadow-sm"
-                >
-                  <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-                    <h3 className="min-w-0 truncate text-sm font-medium">
-                      {report.name || "Untitled report"}
-                    </h3>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button asChild size="sm" variant="outline">
-                        <Link
-                          to={`/reporting?reportId=${encodeURIComponent(report.id)}`}
-                        >
-                          Edit Report
-                        </Link>
-                      </Button>
-                      <DeleteReportButton
-                        reportId={report.id}
-                        reportName={report.name || "Untitled report"}
-                      />
-                    </div>
-                  </div>
-                  <div
-                    className={report.chartType === "table" ? undefined : "p-3"}
-                  >
-                    <StaticChart
-                      reportId={report.id}
-                      className={
-                        report.chartType === "table"
-                          ? "h-[32rem] w-full"
-                          : "h-72 w-full"
-                      }
-                    />
-                  </div>
-                </article>
+                  report={report}
+                  onDeleteReport={handleDeleteReport}
+                />
               ))}
             </div>
           </section>

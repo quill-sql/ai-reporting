@@ -24,6 +24,8 @@ export function ReportBuilderSidebar({
     aggregations,
     aggregationOptions,
     chartLoading,
+    chartSort,
+    chartSortOptions,
     chartType,
     chartTypeOptions,
     columnActions,
@@ -110,6 +112,16 @@ export function ReportBuilderSidebar({
             chartType: value as SetReportBuilderInput["chartType"],
           })
         }
+      />
+      <FieldSelect
+        label="Chart sort"
+        emptyLabel="No chart sorting"
+        value={chartSort}
+        options={chartSortOptions}
+        disabled={
+          chartLoading || chartType === "table" || chartSortOptions.length === 0
+        }
+        onChange={(value) => setReport({ chartSort: value })}
       />
       {dateBucketOptions.length > 0 && (
         <FieldSelect
